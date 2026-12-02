@@ -4,11 +4,15 @@ import { Link, useNavigate } from 'react-router-dom'
 import { CardImg, DomainPips } from '../components/common'
 import { useData } from '../lib/data'
 import { db, newDeck } from '../lib/db'
+import { eur, unitPrice } from '../lib/data'
 import { mainCount, textToDeck, validateDeck } from '../lib/rules'
 
 export default function Decks() {
   const decks = useLiveQuery(() => db.decks.orderBy('updatedAt').reverse().toArray(), [], [])
-  const { byId, cards } = useData()
+  const { byId, cards, prices } = useData()
+  const wish = useLiveQuery(() => db.wishlist.toArray(), [], [])
+  const wishCount = wish.reduce((s, w) => s + w.qty, 0)
+  const wishTotal = wish.reduce((s, w) => s + (unitPrice(prices[w.cardId], w.foil) ?? 0) * w.qty, 0)
   const nav = useNavigate()
   const [importing, setImporting] = useState(false)
   const [text, setText] = useState('')
@@ -47,6 +51,11 @@ export default function Decks() {
         </section>
       )}
       {msg && <p className="toast-inline">{msg}</p>}
+      <Link to="/souhaits" className="wish-banner">
+        <span className="wish-heart">♥</span>
+        <span><b>Liste de souhaits</b><br /><span className="muted small">{wishCount ? `${wishCount} carte(s) à acheter · ${eur(wishTotal)}` : 'Les cartes que tu veux acheter, toujours sur toi'}</span></span>
+        <span className="muted">›</span>
+      </Link>
       <div className="deck-list">
         {decks.map((d) => {
           const legend = d.legendId ? byId.get(d.legendId) : null

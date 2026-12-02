@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { cardmarketUrl, eur, unitPrice, useData } from '../lib/data'
-import { addOwned, db } from '../lib/db'
+import { addOwned, addWish, db, setWishQty } from '../lib/db'
 import { canInclude } from '../lib/rules'
 import { DOMAIN_FR, RARITY_FR, TYPE_FR, type Card, type DeckZone } from '../lib/types'
 import { Badge, CardImg, CardText, DomainPips, useOwned, useVariants, variantLabel } from './common'
@@ -13,6 +13,7 @@ export function CardModal({ card: initial, onClose }: { card: Card; onClose: () 
   const variants = useVariants(card)
   const decks = useLiveQuery(() => db.decks.orderBy('updatedAt').reverse().toArray(), [], [])
   const [msg, setMsg] = useState('')
+  const wished = useLiveQuery(() => db.wishlist.get(card.id), [card.id])
   const p = prices[card.id]
 
   useEffect(() => setCard(initial), [initial])
@@ -105,6 +106,20 @@ export function CardModal({ card: initial, onClose }: { card: Card; onClose: () 
                 <b>{owned?.foil ?? 0}</b>
                 <button className="btn round" onClick={() => addOwned(card.id, 1, true)}>+</button>
               </div>
+            </section>
+
+            <section className="box">
+              <h3>Liste de souhaits</h3>
+              {wished ? (
+                <div className="qty-row">
+                  <span>♥ Voulue</span>
+                  <button className="btn round" onClick={() => setWishQty(card.id, wished.qty - 1)}>−</button>
+                  <b>{wished.qty}</b>
+                  <button className="btn round" onClick={() => setWishQty(card.id, wished.qty + 1)}>+</button>
+                </div>
+              ) : (
+                <button className="btn ghost small" onClick={async () => { await addWish(card.id); setMsg('Ajoutée à ta liste de souhaits ♥') }}>♡ Ajouter à ma liste de souhaits</button>
+              )}
             </section>
 
             {decks.length > 0 && (

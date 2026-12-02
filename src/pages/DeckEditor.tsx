@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { CardModal } from '../components/CardModal'
 import { CardGrid, CardImg, DomainPips, FilterBar, defaultFilters, useFilteredCards, useOwned, type Filters } from '../components/common'
 import { baseName, eur, unitPrice, useData } from '../lib/data'
-import { db } from '../lib/db'
+import { addWish, db } from '../lib/db'
 import { RULES, canInclude, championTag, deckToText, mainCount, validateDeck, zoneCount } from '../lib/rules'
 import { DOMAIN_FR, TYPE_FR, type Card, type Deck, type DeckZone } from '../lib/types'
 
@@ -238,9 +238,22 @@ function Editor({ deck }: { deck: Deck }) {
             {need.missing.map(({ card, n, price }) => (
               <div key={card.id} className="list-row slim">
                 <span>{n}× {card.name.replace(/\s*\([^)]*\)$/, '')}</span>
-                <span className="muted small">{eur(price)} / u</span>
+                <span className="row">
+                  <span className="muted small">{eur(price)} / u</span>
+                  <button className="btn ghost small" title="Ajouter à ma liste de souhaits" onClick={async () => { await addWish(card.id, n, deck.name); flash(`♥ ${card.name} ajoutée à ta liste de souhaits`) }}>♡</button>
+                </span>
               </div>
             ))}
+            {need.missing.length > 0 && (
+              <button className="btn small" onClick={async () => {
+                for (const m of need.missing) {
+                  const cur = await db.wishlist.get(m.card.id)
+                  const already = cur?.qty ?? 0
+                  if (already < m.n) await addWish(m.card.id, m.n - already, deck.name)
+                }
+                flash('♥ Cartes manquantes ajoutées à ta liste de souhaits')
+              }}>♥ Ajouter les manquantes à ma liste de souhaits</button>
+            )}
             {need.missing.length > 0 && (
               <button className="btn ghost small" onClick={async () => {
                 await navigator.clipboard.writeText(need.missing.map((m) => `${m.n} ${m.card.name.replace(/\s*\([^)]*\)$/, '')}`).join('\n'))

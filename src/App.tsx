@@ -8,6 +8,7 @@ const Scan = lazy(() => import('./pages/Scan'))
 const Decks = lazy(() => import('./pages/Decks'))
 const DeckEditor = lazy(() => import('./pages/DeckEditor'))
 const Roadmap = lazy(() => import('./pages/Roadmap'))
+const Wishlist = lazy(() => import('./pages/Wishlist'))
 
 const NAV = [
   { to: '/', label: 'Cartes', icon: 'M4 5h10v14H4zM16 7h4v12h-4' },
@@ -24,7 +25,7 @@ function Shell() {
       <nav className="nav">
         <span className="brand">◆ Rift Vault</span>
         {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>
+          <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => (isActive || (n.to === '/decks' && location.hash.startsWith('#/souhaits')) ? 'on' : '')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={n.icon} /></svg>
             <span>{n.label}</span>
           </NavLink>
@@ -40,6 +41,7 @@ function Shell() {
               <Route path="/decks" element={<Decks />} />
               <Route path="/decks/:id" element={<DeckEditor />} />
               <Route path="/calendrier" element={<Roadmap />} />
+              <Route path="/souhaits" element={<Wishlist />} />
             </Routes>
           </Suspense>
         )}

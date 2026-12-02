@@ -83,3 +83,12 @@ export interface Deck {
   createdAt: number
   updatedAt: number
 }
+
+export interface WishEntry {
+  cardId: string
+  qty: number
+  foil: boolean
+  source: string // deck d'origine ou « Catalogue »
+  note: string
+  addedAt: number
+}

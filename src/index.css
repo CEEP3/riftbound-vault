@@ -217,3 +217,12 @@ main { padding-bottom: 84px; }
 .scan-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes slide-down { from { opacity: 0; transform: translate(var(--tx, 0), -12px); } to { opacity: 1; transform: translate(var(--tx, 0), 0); } }
 .scan-toast { --tx: -50%; }
+
+/* Liste de souhaits */
+.wish-banner { display: flex; align-items: center; gap: 12px; background: linear-gradient(90deg, rgba(124, 92, 255, .18), var(--bg2)); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin: 8px 0 14px; color: var(--text); text-decoration: none; }
+.wish-banner > span:nth-child(2) { flex: 1; }
+.wish-heart { font-size: 1.5rem; color: #ff7aa8; }
+.wish-row { align-items: flex-start; }
+.wish-ctrl { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.btn.bought { background: var(--ok); color: #06210f; }
+.list.suggest { margin-bottom: 12px; }
