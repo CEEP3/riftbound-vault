@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Worker } from 'tesseract.js'
 import { CardImg, variantLabel } from '../components/common'
-import { eur, unitPrice, useData } from '../lib/data'
+import { eur, normalize, unitPrice, useData } from '../lib/data'
 import { addOwned } from '../lib/db'
 import { matchOcr, type ScanMatch } from '../lib/scan'
 import type { Card } from '../lib/types'
@@ -40,6 +40,22 @@ export default function Scan() {
   const [foil, setFoil] = useState(false)
   const [added, setAdded] = useState<Added[]>([])
   const [preview, setPreview] = useState<string | null>(null)
+  const [manual, setManual] = useState('')
+
+  /** Recherche manuelle : nom (même partiel) et/ou code set + numéro, ex. « ogn 42 » ou « jinx » */
+  function searchManual(q: string) {
+    setManual(q)
+    const tokens = normalize(q).split(' ').filter(Boolean)
+    if (!tokens.length || q.trim().length < 2) { setMatches(null); setStatus(''); return }
+    const res = cards.filter((c) => {
+      if (c.super === 'Token') return false
+      const hay = normalize(`${c.name} ${c.set}`)
+      return tokens.every((t) => (/^\d+$/.test(t) ? c.num === Number(t) : hay.includes(t)))
+    }).slice(0, 24)
+    setPreview(null)
+    setMatches(res.map((card) => ({ card, score: 1, reason: 'Recherche' })))
+    setStatus(res.length ? 'Touche la bonne carte pour l\u2019ajouter à ta collection :' : 'Aucune carte trouvée.')
+  }
 
   useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), [])
 
@@ -106,7 +122,7 @@ export default function Scan() {
   async function confirm(card: Card) {
     await addOwned(card.id, 1, foil)
     setAdded((a) => [{ card, foil, at: Date.now() }, ...a])
-    setMatches(null); setPreview(null)
+    setMatches(null); setPreview(null); setManual('')
     setStatus(`✓ ${card.name} ajoutée${foil ? ' (foil)' : ''}. Carte suivante !`)
   }
   async function undo(i: number) {
@@ -141,6 +157,9 @@ export default function Scan() {
           </div>
         </div>
       )}
+      <div className="row manual">
+        <input className="search" type="search" value={manual} onChange={(e) => searchManual(e.target.value)} placeholder="Ou tape le nom / le code (ex. jinx, OGN 42)" aria-label="Recherche manuelle" />
+      </div>
       <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) fromFile(f); e.target.value = '' }} />
 
       {status && <p className="status">{status}</p>}

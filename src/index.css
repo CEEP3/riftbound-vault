@@ -196,3 +196,4 @@ main { padding-bottom: 84px; }
 .ic { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 5px; background: var(--bg2); font-size: .75rem; font-weight: 700; vertical-align: -3px; margin: 0 1px; }
 .ic.energy { border-radius: 50%; background: #d7d2e6; color: #1a1726; }
 .pip.rainbow { background: conic-gradient(var(--fury), var(--order), var(--calm), var(--mind), var(--chaos), var(--body), var(--fury)); vertical-align: -1px; }
+.manual { margin-top: 12px; }
