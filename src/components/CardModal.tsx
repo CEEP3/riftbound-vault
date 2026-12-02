@@ -1,0 +1,124 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useState } from 'react'
+import { cardmarketUrl, eur, unitPrice, useData } from '../lib/data'
+import { addOwned, db } from '../lib/db'
+import { canInclude } from '../lib/rules'
+import { DOMAIN_FR, RARITY_FR, TYPE_FR, type Card, type DeckZone } from '../lib/types'
+import { Badge, CardImg, CardText, DomainPips, useOwned, useVariants, variantLabel } from './common'
+
+export function CardModal({ card: initial, onClose }: { card: Card; onClose: () => void }) {
+  const [card, setCard] = useState(initial)
+  const { prices, setById, isUpcoming, byId } = useData()
+  const owned = useOwned().get(card.id)
+  const variants = useVariants(card)
+  const decks = useLiveQuery(() => db.decks.orderBy('updatedAt').reverse().toArray(), [], [])
+  const [msg, setMsg] = useState('')
+  const p = prices[card.id]
+
+  useEffect(() => setCard(initial), [initial])
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+
+  async function addToDeck(deckId: string) {
+    const deck = await db.decks.get(deckId)
+    if (!deck) return
+    const legend = deck.legendId ? byId.get(deck.legendId) : null
+    if (card.type === 'Legend') {
+      deck.legendId = card.id
+    } else if (card.super === 'Champion' && card.type === 'Unit' && !deck.championId && legend?.tags[0] && card.tags.includes(legend.tags[0])) {
+      deck.championId = card.id
+    } else {
+      const zone: DeckZone = card.type === 'Rune' ? 'runes' : card.type === 'Battlefield' ? 'battlefields' : 'main'
+      const why = canInclude(card, legend, zone)
+      if (why) { setMsg('⚠ ' + why); return }
+      deck.zones[zone][card.id] = (deck.zones[zone][card.id] ?? 0) + 1
+    }
+    deck.updatedAt = Date.now()
+    await db.decks.put(deck)
+    setMsg(`Ajoutée à « ${deck.name} »`)
+  }
+
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={card.name}>
+        <button className="close" onClick={onClose} aria-label="Fermer">✕</button>
+        <div className="modal-body">
+          <div className="modal-art"><CardImg card={card} w={640} /></div>
+          <div className="modal-info">
+            <h2>{card.name}</h2>
+            <div className="meta-line">
+              <DomainPips domains={card.domains} />
+              <Badge>{TYPE_FR[card.type] ?? card.type}</Badge>
+              {card.super && <Badge>{card.super}</Badge>}
+              <Badge tone={'r-' + card.rarity}>{RARITY_FR[card.rarity] ?? card.rarity}</Badge>
+              {isUpcoming(card) && <Badge tone="new">À venir</Badge>}
+            </div>
+            <p className="muted small">
+              {setById.get(card.set)?.name ?? card.set} · n° {card.num} · {card.domains.map((d) => DOMAIN_FR[d] ?? d).join(' / ')}
+              {card.energy != null && ` · Coût ${card.energy}`}{card.power != null && ` · Puissance ${card.power}`}{card.might != null && ` · Force ${card.might}`}
+            </p>
+            {card.text && <CardText text={card.text} />}
+            {card.flavour && <p className="flavour">{card.flavour}</p>}
+            {card.tags.length > 0 && <p className="muted small">Tags : {card.tags.join(', ')}</p>}
+            <p className="muted small">Illustration : {card.artist}</p>
+
+            {variants.length > 1 && (
+              <div className="variants">
+                {variants.map((v) => (
+                  <button key={v.id} className={'chip' + (v.id === card.id ? ' on' : '')} onClick={() => setCard(v)}>
+                    {variantLabel(v)} · {v.set} {v.num}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <section className="box">
+              <h3>Valeur Cardmarket</h3>
+              {p ? (
+                <>
+                  <div className="price-grid">
+                    <div><b>{eur(unitPrice(p))}</b><span>Tendance</span></div>
+                    <div><b>{eur(p.avg30)}</b><span>Moy. 30 j</span></div>
+                    <div><b>{eur(p.low)}</b><span>Dès</span></div>
+                    <div><b>{eur(unitPrice(p, true))}</b><span>Foil</span></div>
+                  </div>
+                  {!p.exact && <p className="muted small">Variante associée automatiquement : vérifie sur Cardmarket.</p>}
+                </>
+              ) : <p className="muted">Pas encore de prix pour cette carte.</p>}
+              <a className="btn ghost small" href={cardmarketUrl(card)} target="_blank" rel="noreferrer">Voir sur Cardmarket ↗</a>
+            </section>
+
+            <section className="box">
+              <h3>Ma collection</h3>
+              <div className="qty-row">
+                <span>Normale</span>
+                <button className="btn round" onClick={() => addOwned(card.id, -1)}>−</button>
+                <b>{owned?.qty ?? 0}</b>
+                <button className="btn round" onClick={() => addOwned(card.id, 1)}>+</button>
+              </div>
+              <div className="qty-row">
+                <span>Foil</span>
+                <button className="btn round" onClick={() => addOwned(card.id, -1, true)}>−</button>
+                <b>{owned?.foil ?? 0}</b>
+                <button className="btn round" onClick={() => addOwned(card.id, 1, true)}>+</button>
+              </div>
+            </section>
+
+            {decks.length > 0 && (
+              <section className="box">
+                <h3>Ajouter à un deck</h3>
+                <div className="variants">
+                  {decks.slice(0, 6).map((d) => <button key={d.id} className="chip" onClick={() => addToDeck(d.id)}>+ {d.name}</button>)}
+                </div>
+              </section>
+            )}
+            {msg && <p className="toast-inline">{msg}</p>}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
