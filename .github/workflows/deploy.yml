@@ -28,6 +28,10 @@ jobs:
       - run: npm ci
       - name: Récupérer cartes et prix
         run: npm run update-data || echo "::warning::Mise à jour des données échouée, on garde les données du dépôt"
+      - name: Prix par langue (CardTrader)
+        env:
+          CARDTRADER_TOKEN: ${{ secrets.CARDTRADER_TOKEN }}
+        run: npm run lang-prices || echo "::warning::Prix par langue non mis à jour, on garde ceux du dépôt"
       - name: Empreintes visuelles des nouvelles cartes (scanner)
         run: npm run fingerprints || echo "::warning::Calcul des empreintes échoué, on garde celles du dépôt"
       - run: npm run build

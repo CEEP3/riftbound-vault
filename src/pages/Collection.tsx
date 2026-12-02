@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
 import { CardModal } from '../components/CardModal'
-import { CardImg, FilterBar, defaultFilters, useFilteredCards, useOwned, type Filters } from '../components/common'
-import { eur, unitPrice, useData } from '../lib/data'
+import { CardImg, FilterBar, LangSwitch, defaultFilters, useFilteredCards, useOwned, type Filters } from '../components/common'
+import { eur, useData } from '../lib/data'
 import { parseCollectionText, type ImportLine } from '../lib/collectionImport'
 import { addOwned, download, exportBackup, importBackup } from '../lib/db'
 import type { Card } from '../lib/types'
 
 export default function Collection() {
-  const { cards, sets, prices, byId } = useData()
+  const { cards, sets, price, byId } = useData()
   const owned = useOwned()
   const [f, setF] = useState<Filters>({ ...defaultFilters, owned: 'owned', sort: 'price' })
   const [pick, setPick] = useState<Card | null>(null)
@@ -30,9 +30,8 @@ export default function Collection() {
   const stats = useMemo(() => {
     let total = 0, copies = 0, unpriced = 0
     for (const o of owned.values()) {
-      const p = prices[o.cardId]
       copies += o.qty + o.foil
-      const n = unitPrice(p), fo = unitPrice(p, true) ?? n
+      const n = price(o.cardId), fo = price(o.cardId, true) ?? n
       if (n == null) unpriced++
       total += (n ?? 0) * o.qty + (fo ?? 0) * o.foil
     }
@@ -40,17 +39,17 @@ export default function Collection() {
       const inSet = cards.filter((c) => c.set === s.id && !c.alt && !c.over && !c.sig && c.super !== 'Token')
       const have = inSet.filter((c) => owned.has(c.id)).length
       let value = 0
-      for (const o of owned.values()) if (byId.get(o.cardId)?.set === s.id) value += (unitPrice(prices[o.cardId]) ?? 0) * (o.qty + o.foil)
+      for (const o of owned.values()) if (byId.get(o.cardId)?.set === s.id) value += (price(o.cardId) ?? 0) * (o.qty + o.foil)
       return { set: s, have, total: inSet.length, value }
     }).filter((s) => s.total > 0)
     return { total, copies, unique: owned.size, unpriced, perSet }
-  }, [owned, prices, sets, cards, byId])
+  }, [owned, price, sets, cards, byId])
 
   function exportCsv() {
     const rows = [['set', 'numero', 'nom', 'type', 'rarete', 'quantite', 'foil', 'prix_tendance_eur', 'valeur_eur']]
     for (const o of owned.values()) {
       const c = byId.get(o.cardId); if (!c) continue
-      const p = unitPrice(prices[c.id])
+      const p = price(c.id)
       rows.push([c.set, String(c.num), c.name, c.type, c.rarity, String(o.qty), String(o.foil), p?.toFixed(2) ?? '', ((p ?? 0) * (o.qty + o.foil)).toFixed(2)])
     }
     const csv = rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(';')).join('\n')
@@ -65,6 +64,7 @@ export default function Collection() {
         <div className="stat"><b>{stats.copies}</b><span>Cartes</span></div>
         <div className="stat"><b>{stats.unique}</b><span>Uniques</span></div>
       </div>
+      <LangSwitch />
       {stats.unpriced > 0 && <p className="muted small">{stats.unpriced} carte(s) sans prix connu ne sont pas comptées.</p>}
 
       <section className="box">
@@ -105,7 +105,7 @@ export default function Collection() {
               {preview.found.map((l, i) => (
                 <div key={i} className="list-row slim">
                   <span>{l.qty}× {l.card.name}{l.foil ? ' · foil' : ''} <span className="muted small">{l.card.set} {l.card.num}</span></span>
-                  <span className="muted small">{eur(unitPrice(prices[l.card.id], l.foil))}</span>
+                  <span className="muted small">{eur(price(l.card.id, l.foil))}</span>
                 </div>
               ))}
               {preview.unknown.map((u, i) => <div key={'u' + i} className="list-row slim warn-text"><span>Non reconnue : {u}</span></div>)}
@@ -122,7 +122,7 @@ export default function Collection() {
       <div className="list">
         {list.slice(0, limit).map((c) => {
           const o = owned.get(c.id)
-          const p = unitPrice(prices[c.id])
+          const p = price(c.id)
           return (
             <div key={c.id} className="list-row">
               <button className="list-thumb" onClick={() => setPick(c)}><CardImg card={c} w={120} /></button>

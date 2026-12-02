@@ -4,6 +4,18 @@ import type { Card, Meta, Price, SetInfo } from './types'
 
 const RC = 'https://api.riftcodex.com'
 
+export type Lang = 'fr' | 'en' | 'zh' | 'kr'
+export const LANGS: { id: Lang; label: string; flag: string }[] = [
+  { id: 'fr', label: 'Français', flag: '🇫🇷' },
+  { id: 'en', label: 'Anglais', flag: '🇬🇧' },
+  { id: 'zh', label: 'Chinois', flag: '🇨🇳' },
+  { id: 'kr', label: 'Coréen', flag: '🇰🇷' },
+]
+/** [prix le plus bas, prix de référence, exemplaires en vente] */
+export type LangStat = [number, number, number]
+export type LangPrices = Partial<Record<string, LangStat>> // clés : fr, frF, en, enF, zh, zhF, kr, krF
+export interface PriceInfo { v: number | null; src: Lang | 'cm'; n?: number; foilOnly?: boolean }
+
 interface DataState {
   loading: boolean
   error: string | null
@@ -12,6 +24,13 @@ interface DataState {
   sets: SetInfo[]
   setById: Map<string, SetInfo>
   prices: Record<string, Price>
+  langPrices: Record<string, LangPrices>
+  langPricesAt: string | null
+  lang: Lang
+  setLang: (l: Lang) => void
+  /** Prix d'une carte dans la langue choisie (repli : Cardmarket toutes langues) */
+  priceInfo: (cardId: string, foil?: boolean) => PriceInfo
+  price: (cardId: string, foil?: boolean) => number | null
   meta: Meta | null
   liveAt: number | null
   refreshLive: () => Promise<string>
@@ -44,12 +63,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [prices, setPrices] = useState<Record<string, Price>>({})
   const [meta, setMeta] = useState<Meta | null>(null)
   const [liveAt, setLiveAt] = useState<number | null>(null)
+  const [langPrices, setLangPrices] = useState<Record<string, LangPrices>>({})
+  const [langPricesAt, setLangPricesAt] = useState<string | null>(null)
+  const [lang, setLangState] = useState<Lang>(() => {
+    try { return (localStorage.getItem('rb-lang') as Lang) || 'fr' } catch { return 'fr' }
+  })
+  const setLang = useCallback((l: Lang) => { setLangState(l); try { localStorage.setItem('rb-lang', l) } catch { /* ignore */ } }, [])
 
   useEffect(() => {
     const base = import.meta.env.BASE_URL + 'data/'
     const get = (f: string) => fetch(base + f).then((r) => (r.ok ? r.json() : Promise.reject(new Error(f))))
-    Promise.all([get('cards.json'), get('sets.json'), get('prices.json').catch(() => ({})), get('meta.json').catch(() => null), db.cache.get('live')])
-      .then(([c, s, p, m, live]) => {
+    Promise.all([get('cards.json'), get('sets.json'), get('prices.json').catch(() => ({})), get('meta.json').catch(() => null), db.cache.get('live'), get('prices-lang.json').catch(() => null)])
+      .then(([c, s, p, m, live, lp]) => {
+        if (lp) { setLangPrices(lp.prices ?? {}); setLangPricesAt(lp.updatedAt ?? null) }
         // Si une mise à jour en direct plus récente est en cache, elle a priorité
         const lv = live?.value as { cards: Card[]; sets: SetInfo[] } | undefined
         const staticAt = m ? Date.parse(m.updatedAt) : 0
@@ -90,12 +116,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // Ordre d'affichage : sets par date de sortie (Origins d'abord), puis numéro
     const order = new Map(sets.map((s, i) => [s.id, s.id.length > 3 || ['PR', 'OPP', 'JDG'].includes(s.id) ? 100 + i : i]))
     const sorted = [...cards].sort((a, b) => (order.get(a.set) ?? 999) - (order.get(b.set) ?? 999) || a.num - b.num || a.name.localeCompare(b.name))
+    const priceInfo = (id: string, foil = false): PriceInfo => {
+      const lp = langPrices[id]
+      if (lp) {
+        const exact = lp[lang + (foil ? 'F' : '')]
+        if (exact) return { v: exact[1], src: lang, n: exact[2] }
+        // Carte vendue seulement en foil (légendes…) : on prend le prix foil
+        const other = !foil ? lp[lang + 'F'] : undefined
+        if (other && !lp.en && !lp.zh && !lp.kr) return { v: other[1], src: lang, n: other[2], foilOnly: true }
+      }
+      return { v: unitPrice(prices[id], foil), src: 'cm' }
+    }
     return {
       loading, error, cards: sorted, sets, prices, meta, liveAt, refreshLive, setById,
+      langPrices, langPricesAt, lang, setLang, priceInfo, price: (id, foil) => priceInfo(id, foil).v,
       byId: new Map(cards.map((c) => [c.id, c])),
       isUpcoming: (c) => { const r = setById.get(c.set)?.released; return !!r && r > today },
     }
-  }, [loading, error, cards, sets, prices, meta, liveAt, refreshLive])
+  }, [loading, error, cards, sets, prices, meta, liveAt, refreshLive, langPrices, langPricesAt, lang, setLang])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

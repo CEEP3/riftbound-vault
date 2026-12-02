@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CardModal } from '../components/CardModal'
 import { CardGrid, CardImg, DomainPips, FilterBar, defaultFilters, useFilteredCards, useOwned, type Filters } from '../components/common'
-import { baseName, eur, unitPrice, useData } from '../lib/data'
+import { baseName, eur, useData } from '../lib/data'
 import { addWish, db } from '../lib/db'
 import { RULES, canInclude, championTag, deckToText, mainCount, validateDeck, zoneCount } from '../lib/rules'
 import { DOMAIN_FR, TYPE_FR, type Card, type Deck, type DeckZone } from '../lib/types'
@@ -18,7 +18,7 @@ export default function DeckEditor() {
 }
 
 function Editor({ deck }: { deck: Deck }) {
-  const { cards, byId, prices, isUpcoming } = useData()
+  const { cards, byId, price, isUpcoming } = useData()
   const owned = useOwned()
   const nav = useNavigate()
   const [tab, setTab] = useState<'list' | 'add' | 'stats'>(deck.legendId ? 'list' : 'add')
@@ -72,7 +72,7 @@ function Editor({ deck }: { deck: Deck }) {
     const haveByName = new Map<string, number>()
     for (const o of owned.values()) { const c = byId.get(o.cardId); if (c) { const k = c.type + '|' + baseName(c.name); haveByName.set(k, (haveByName.get(k) ?? 0) + o.qty + o.foil) } }
     const cheapest = new Map<string, number>()
-    for (const c of cards) { const p = unitPrice(prices[c.id]); if (p == null) continue; const k = c.type + '|' + baseName(c.name); if (!cheapest.has(k) || p < cheapest.get(k)!) cheapest.set(k, p) }
+    for (const c of cards) { const p = price(c.id); if (p == null) continue; const k = c.type + '|' + baseName(c.name); if (!cheapest.has(k) || p < cheapest.get(k)!) cheapest.set(k, p) }
     const missing: { card: Card; n: number; price: number | null }[] = []
     let deckValue = 0, missingCost = 0, total = 0, have = 0
     for (const [k, { card, n }] of needByName) {
@@ -83,7 +83,7 @@ function Editor({ deck }: { deck: Deck }) {
       if (h < n) { missing.push({ card, n: n - h, price: p }); missingCost += (p ?? 0) * (n - h) }
     }
     return { missing: missing.sort((a, b) => (b.price ?? 0) * b.n - (a.price ?? 0) * a.n), deckValue, missingCost, total, have, haveByName }
-  }, [deck, owned, byId, cards, prices])
+  }, [deck, owned, byId, cards, price])
 
   const stats = useMemo(() => {
     const curve = new Array(9).fill(0)

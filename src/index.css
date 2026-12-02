@@ -226,3 +226,15 @@ main { padding-bottom: 84px; }
 .wish-ctrl { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .btn.bought { background: var(--ok); color: #06210f; }
 .list.suggest { margin-bottom: 12px; }
+
+/* Prix par langue */
+.price-main { display: flex; flex-direction: column; margin-bottom: 8px; }
+.price-main b { font-size: 1.5rem; color: var(--accent); }
+.lang-table { width: 100%; border-collapse: collapse; font-size: .85rem; margin: 4px 0 8px; }
+.lang-table th { text-align: left; color: var(--muted); font-weight: 500; font-size: .75rem; padding: 4px; }
+.lang-table td { padding: 6px 4px; border-top: 1px solid var(--line); }
+.lang-table tr { cursor: pointer; }
+.lang-table tr.on td { background: rgba(224, 178, 90, .12); }
+.lang-table tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.cm-line { color: var(--muted); margin: 6px 0 10px; }
+.lang-switch { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

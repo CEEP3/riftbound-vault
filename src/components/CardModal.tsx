@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { cardmarketUrl, eur, unitPrice, useData } from '../lib/data'
+import { LANGS, cardmarketUrl, eur, unitPrice, useData } from '../lib/data'
 import { addOwned, addWish, db, setWishQty } from '../lib/db'
 import { canInclude } from '../lib/rules'
 import { DOMAIN_FR, RARITY_FR, TYPE_FR, type Card, type DeckZone } from '../lib/types'
@@ -8,7 +8,7 @@ import { Badge, CardImg, CardText, DomainPips, useOwned, useVariants, variantLab
 
 export function CardModal({ card: initial, onClose }: { card: Card; onClose: () => void }) {
   const [card, setCard] = useState(initial)
-  const { prices, setById, isUpcoming, byId } = useData()
+  const { prices, setById, isUpcoming, byId, langPrices, lang, setLang, priceInfo } = useData()
   const owned = useOwned().get(card.id)
   const variants = useVariants(card)
   const decks = useLiveQuery(() => db.decks.orderBy('updatedAt').reverse().toArray(), [], [])
@@ -77,18 +77,47 @@ export function CardModal({ card: initial, onClose }: { card: Card; onClose: () 
             )}
 
             <section className="box">
-              <h3>Valeur Cardmarket</h3>
-              {p ? (
-                <>
-                  <div className="price-grid">
-                    <div><b>{eur(unitPrice(p))}</b><span>Tendance</span></div>
-                    <div><b>{eur(p.avg30)}</b><span>Moy. 30 j</span></div>
-                    <div><b>{eur(p.low)}</b><span>Dès</span></div>
-                    <div><b>{eur(unitPrice(p, true))}</b><span>Foil</span></div>
-                  </div>
-                  {!p.exact && <p className="muted small">Variante associée automatiquement : vérifie sur Cardmarket.</p>}
-                </>
-              ) : <p className="muted">Pas encore de prix pour cette carte.</p>}
+              <h3>Valeur par langue</h3>
+              {(() => {
+                const lp = langPrices[card.id] ?? {}
+                const main = priceInfo(card.id)
+                const hasLang = LANGS.some((l) => lp[l.id] || lp[l.id + 'F'])
+                return (
+                  <>
+                    <div className="price-main">
+                      <b>{eur(main.v)}</b>
+                      <span className="muted small">
+                        {main.src === 'cm' ? `Cardmarket, toutes langues (aucune offre ${LANGS.find((l) => l.id === lang)!.label.toLowerCase()})` : `${LANGS.find((l) => l.id === main.src)!.flag} ${LANGS.find((l) => l.id === main.src)!.label}${main.foilOnly ? ' · foil' : ''} · ${main.n} en vente`}
+                      </span>
+                    </div>
+                    {hasLang && (
+                      <table className="lang-table">
+                        <thead><tr><th>Langue</th><th>Prix</th><th>Dès</th><th>Foil</th><th>Offres</th></tr></thead>
+                        <tbody>
+                          {LANGS.map((l) => {
+                            const n = lp[l.id], f = lp[l.id + 'F']
+                            return (
+                              <tr key={l.id} className={l.id === lang ? 'on' : ''} onClick={() => setLang(l.id)} title="Utiliser cette langue comme référence">
+                                <td>{l.flag} {l.label}</td>
+                                <td><b>{n ? eur(n[1]) : '—'}</b></td>
+                                <td>{n ? eur(n[0]) : '—'}</td>
+                                <td>{f ? eur(f[1]) : '—'}</td>
+                                <td className="muted">{(n?.[2] ?? 0) + (f?.[2] ?? 0) || '—'}</td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    )}
+                    <p className="muted small">Prix CardTrader (Near Mint, médiane des 3 moins chères). Touche une langue pour en faire ta référence dans toute l'app.</p>
+                    {p && (
+                      <div className="cm-line small">
+                        <span>Cardmarket toutes langues : tendance <b>{eur(unitPrice(p))}</b> · 30 j {eur(p.avg30)} · foil {eur(unitPrice(p, true))}</span>
+                      </div>
+                    )}
+                  </>
+                )
+              })()}
               <a className="btn ghost small" href={cardmarketUrl(card)} target="_blank" rel="noreferrer">Voir sur Cardmarket ↗</a>
             </section>
 

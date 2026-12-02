@@ -27,7 +27,8 @@ Pour l'activer : dans le dépôt GitHub, ouvre Settings → Pages → Source : �
 | Donnée | Source | Notes |
 |---|---|---|
 | Cartes | [Riftcodex](https://riftcodex.com) (API ouverte) | Le bouton « Chercher les nouvelles cartes » dans Calendrier interroge l'API en direct, utile pendant les spoilers. |
-| Prix | Fichiers publics Cardmarket (`price_guide_22.json`) | Associés aux cartes par set et par nom. Pour les variantes d'un même nom, l'association se fait par ordre et reste approximative. |
+| Prix par langue | [API CardTrader](https://www.cardtrader.com) (FR, EN, chinois, coréen) | Nécessite le secret GitHub `CARDTRADER_TOKEN` (Settings → Secrets and variables → Actions). Médiane des 3 offres Near Mint les moins chères. |
+| Prix (repli) | Fichiers publics Cardmarket (`price_guide_22.json`) | Associés aux cartes par set et par nom. Pour les variantes d'un même nom, l'association se fait par ordre et reste approximative. |
 | Images | CDN officiel Riot | Mises en cache par l'app pour un usage hors ligne. |
 
 Les règles de construction de deck sont centralisées dans `src/lib/rules.ts`. Les sets annoncés se trouvent dans `src/pages/Roadmap.tsx`.

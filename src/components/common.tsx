@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState, type ReactNode } from 'react'
-import { baseName, eur, normalize, thumb, unitPrice, useData } from '../lib/data'
+import { LANGS, baseName, eur, normalize, thumb, useData } from '../lib/data'
 import { db } from '../lib/db'
 import { CARD_TYPES, DOMAINS, DOMAIN_FR, RARITIES, RARITY_FR, TYPE_FR, type Card, type OwnedEntry } from '../lib/types'
 
@@ -51,7 +51,7 @@ export interface Filters {
 export const defaultFilters: Filters = { q: '', set: '', type: '', domain: '', rarity: '', owned: '', variants: true, upcoming: '', sort: 'set' }
 
 export function useFilteredCards(f: Filters, base?: Card[]) {
-  const { cards, prices, isUpcoming } = useData()
+  const { cards, price, isUpcoming } = useData()
   const owned = useOwned()
   return useMemo(() => {
     const q = normalize(f.q)
@@ -69,10 +69,10 @@ export function useFilteredCards(f: Filters, base?: Card[]) {
       return true
     })
     if (f.sort === 'name') out = [...out].sort((a, b) => a.name.localeCompare(b.name))
-    if (f.sort === 'price') out = [...out].sort((a, b) => (unitPrice(prices[b.id]) ?? -1) - (unitPrice(prices[a.id]) ?? -1))
+    if (f.sort === 'price') out = [...out].sort((a, b) => (price(b.id) ?? -1) - (price(a.id) ?? -1))
     if (f.sort === 'energy') out = [...out].sort((a, b) => (a.energy ?? 99) - (b.energy ?? 99) || a.name.localeCompare(b.name))
     return out
-  }, [cards, base, f, owned, prices, isUpcoming])
+  }, [cards, base, f, owned, price, isUpcoming])
 }
 
 export function FilterBar({ f, set, compact = false, hide = [] }: { f: Filters; set: (f: Filters) => void; compact?: boolean; hide?: (keyof Filters)[] }) {
@@ -135,18 +135,19 @@ export function FilterBar({ f, set, compact = false, hide = [] }: { f: Filters; 
 export function CardGrid({ cards, onPick, limitStep = 60, overlay }: { cards: Card[]; onPick: (c: Card) => void; limitStep?: number; overlay?: (c: Card) => ReactNode }) {
   const [limit, setLimit] = useState(limitStep)
   const owned = useOwned()
-  const { prices, isUpcoming } = useData()
+  const { priceInfo, isUpcoming } = useData()
   return (
     <>
       <div className="grid">
         {cards.slice(0, limit).map((c) => {
           const o = owned.get(c.id)
-          const p = unitPrice(prices[c.id])
+          const pi = priceInfo(c.id)
+          const p = pi.v
           return (
             <button key={c.id} className={'tile' + (o ? ' owned' : '')} onClick={() => onPick(c)}>
               <CardImg card={c} />
               <div className="tile-info">
-                <span className="tile-price">{eur(p)}</span>
+                <span className="tile-price" title={pi.src === 'cm' ? 'Cardmarket toutes langues (pas d\u2019offre dans ta langue)' : undefined}>{eur(p)}{pi.src === 'cm' && p != null ? '*' : ''}</span>
                 {o && <span className="tile-qty">×{o.qty + o.foil}</span>}
                 {isUpcoming(c) && <span className="tile-new">À venir</span>}
               </div>
@@ -191,5 +192,18 @@ export function CardText({ text }: { text: string }) {
         return t
       })}
     </p>
+  )
+}
+
+/** Choix de la langue de référence pour les prix */
+export function LangSwitch() {
+  const { lang, setLang } = useData()
+  return (
+    <div className="lang-switch" role="group" aria-label="Langue des prix">
+      <span className="muted small">Prix des cartes :</span>
+      {LANGS.map((l) => (
+        <button key={l.id} className={'chip' + (l.id === lang ? ' on' : '')} onClick={() => setLang(l.id)} title={l.label}>{l.flag} {l.id.toUpperCase()}</button>
+      ))}
+    </div>
   )
 }

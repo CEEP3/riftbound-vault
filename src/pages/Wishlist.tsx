@@ -2,15 +2,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CardModal } from '../components/CardModal'
-import { CardImg, useOwned, variantLabel } from '../components/common'
-import { eur, normalize, unitPrice, useData } from '../lib/data'
+import { CardImg, LangSwitch, useOwned, variantLabel } from '../components/common'
+import { eur, normalize, useData } from '../lib/data'
 import { addWish, db, markBought, setWishQty } from '../lib/db'
 import type { Card, WishEntry } from '../lib/types'
 
 type Sort = 'added' | 'price' | 'source' | 'set'
 
 export default function Wishlist() {
-  const { cards, byId, prices } = useData()
+  const { cards, byId, price } = useData()
   const owned = useOwned()
   const wish = useLiveQuery(() => db.wishlist.toArray(), [], [] as WishEntry[])
   const [q, setQ] = useState('')
@@ -20,13 +20,13 @@ export default function Wishlist() {
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 2500) }
 
   const rows = useMemo(() => {
-    const r = wish.map((w) => ({ w, card: byId.get(w.cardId), price: unitPrice(prices[w.cardId], w.foil) })).filter((x) => x.card) as { w: WishEntry; card: Card; price: number | null }[]
+    const r = wish.map((w) => ({ w, card: byId.get(w.cardId), price: price(w.cardId, w.foil) })).filter((x) => x.card) as { w: WishEntry; card: Card; price: number | null }[]
     if (sort === 'added') r.sort((a, b) => b.w.addedAt - a.w.addedAt)
     if (sort === 'price') r.sort((a, b) => (b.price ?? 0) * b.w.qty - (a.price ?? 0) * a.w.qty)
     if (sort === 'source') r.sort((a, b) => a.w.source.localeCompare(b.w.source) || a.card.name.localeCompare(b.card.name))
     if (sort === 'set') r.sort((a, b) => a.card.set.localeCompare(b.card.set) || a.card.num - b.card.num)
     return r
-  }, [wish, byId, prices, sort])
+  }, [wish, byId, price, sort])
 
   const total = rows.reduce((s, r) => s + (r.price ?? 0) * r.w.qty, 0)
   const count = rows.reduce((s, r) => s + r.w.qty, 0)
@@ -57,6 +57,7 @@ export default function Wishlist() {
         <span className="muted">{count} carte(s) · {eur(total)}</span>
       </header>
 
+      <LangSwitch />
       <div className="row manual">
         <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ajouter une carte : nom ou code (ex. jinx, OGN 42)" aria-label="Ajouter une carte à la liste" />
       </div>
@@ -67,7 +68,7 @@ export default function Wishlist() {
               <button className="list-thumb" onClick={() => setPick(c)}><CardImg card={c} w={120} /></button>
               <div className="list-main" onClick={() => setPick(c)}>
                 <b>{c.name}</b>
-                <span className="muted small">{c.set} {c.num} · {eur(unitPrice(prices[c.id]))}</span>
+                <span className="muted small">{c.set} {c.num} · {eur(price(c.id))}</span>
               </div>
               <button className="btn small" onClick={async () => { await addWish(c.id); flash(`+1 ${c.name}`); setQ('') }}>+ Ajouter</button>
             </div>

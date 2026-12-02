@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useData } from '../lib/data'
+import { LangSwitch } from '../components/common'
 
 // Annonces officielles (State of the Game, août 2026). À mettre à jour à chaque annonce.
 // Dès que Riftcodex publie les cartes d'un set (spoilers), elles apparaissent
@@ -12,7 +13,7 @@ export const ANNOUNCED = [
 ]
 
 export default function Roadmap() {
-  const { sets, cards, meta, liveAt, refreshLive, isUpcoming } = useData()
+  const { sets, cards, meta, liveAt, refreshLive, isUpcoming, langPrices, langPricesAt } = useData()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const today = new Date().toISOString().slice(0, 10)
@@ -52,8 +53,10 @@ export default function Roadmap() {
         <h3>Mise à jour des données</h3>
         <p className="small">
           Base de cartes : {cards.length} cartes{liveAt ? `, mise à jour en direct le ${new Date(liveAt).toLocaleString('fr-FR')}` : meta ? `, au ${new Date(meta.updatedAt).toLocaleDateString('fr-FR')}` : ''}.<br />
-          Prix Cardmarket : {meta?.cmPricesAt ? `relevé du ${new Date(meta.cmPricesAt).toLocaleDateString('fr-FR')}` : 'inconnus'} ({meta?.priced ?? 0} cartes avec prix).
+          Prix par langue (CardTrader) : {langPricesAt ? `relevés le ${new Date(langPricesAt).toLocaleDateString('fr-FR')}` : 'indisponibles'} ({Object.keys(langPrices).length} cartes).<br />
+          Prix Cardmarket toutes langues (repli, marqués « * ») : {meta?.cmPricesAt ? `relevé du ${new Date(meta.cmPricesAt).toLocaleDateString('fr-FR')}` : 'inconnus'} ({meta?.priced ?? 0} cartes avec prix).
         </p>
+        <LangSwitch />
         <button className="btn" disabled={busy} onClick={async () => {
           setBusy(true); setMsg('')
           try { setMsg(await refreshLive()) } catch (e) { setMsg('Échec : ' + (e as Error).message) } finally { setBusy(false) }
@@ -68,7 +71,7 @@ export default function Roadmap() {
 
       <p className="muted small disclaimer">
         Application non officielle, ni approuvée ni sponsorisée par Riot Games. Riftbound et League of Legends sont des marques de Riot Games, Inc.
-        Données de cartes : Riftcodex. Prix : guide des prix public de Cardmarket.
+        Données de cartes : Riftcodex. Prix : CardTrader (par langue) et guide des prix public de Cardmarket.
       </p>
     </div>
   )

@@ -4,15 +4,15 @@ import { Link, useNavigate } from 'react-router-dom'
 import { CardImg, DomainPips } from '../components/common'
 import { useData } from '../lib/data'
 import { db, newDeck } from '../lib/db'
-import { eur, unitPrice } from '../lib/data'
+import { eur } from '../lib/data'
 import { mainCount, textToDeck, validateDeck } from '../lib/rules'
 
 export default function Decks() {
   const decks = useLiveQuery(() => db.decks.orderBy('updatedAt').reverse().toArray(), [], [])
-  const { byId, cards, prices } = useData()
+  const { byId, cards, price } = useData()
   const wish = useLiveQuery(() => db.wishlist.toArray(), [], [])
   const wishCount = wish.reduce((s, w) => s + w.qty, 0)
-  const wishTotal = wish.reduce((s, w) => s + (unitPrice(prices[w.cardId], w.foil) ?? 0) * w.qty, 0)
+  const wishTotal = wish.reduce((s, w) => s + (price(w.cardId, w.foil) ?? 0) * w.qty, 0)
   const nav = useNavigate()
   const [importing, setImporting] = useState(false)
   const [text, setText] = useState('')

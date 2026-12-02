@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Worker } from 'tesseract.js'
 import { CardImg, variantLabel } from '../components/common'
-import { eur, normalize, unitPrice, useData } from '../lib/data'
+import { eur, normalize, useData } from '../lib/data'
 import { addOwned } from '../lib/db'
 import { FP_H, FP_OFFSETS, FP_W, descriptor, loadIndex, rank, type FingerprintIndex } from '../lib/fingerprint'
 import type { Card } from '../lib/types'
@@ -92,7 +92,7 @@ function codeStrip(src: Src, sx: number, sy: number, sw: number, sh: number) {
 }
 
 export default function Scan() {
-  const { cards, prices, byId } = useData()
+  const { cards, price, byId } = useData()
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -246,7 +246,7 @@ export default function Scan() {
     setAdded((a) => a.filter((_, j) => j !== i))
   }
 
-  const sessionValue = added.reduce((s, a) => s + (unitPrice(prices[a.card.id], a.foil) ?? 0), 0)
+  const sessionValue = added.reduce((s, a) => s + (price(a.card.id, a.foil) ?? 0), 0)
 
   return (
     <div className="page">
@@ -262,7 +262,7 @@ export default function Scan() {
               <div className="scan-result-info">
                 <span className="small">{feedback === 'maybe' ? 'Est-ce cette carte ?' : 'Carte reconnue'}{matches[0].byCode && ' · n° ✓'}</span>
                 <b>{matches[0].card.name.replace(/\s*\([^)]*\)$/, '')}</b>
-                <span className="small">{variantLabel(matches[0].card)} · {matches[0].card.set} {matches[0].card.num} · {eur(unitPrice(prices[matches[0].card.id], foil))}</span>
+                <span className="small">{variantLabel(matches[0].card)} · {matches[0].card.set} {matches[0].card.num} · {eur(price(matches[0].card.id, foil))}</span>
                 <div className="row">
                   <button className="btn small" onClick={() => confirm(matches[0].card)}>✓ Ajouter</button>
                   {matches.length > 1 && <button className="btn ghost small" onClick={() => matchesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Autres choix ({matches.length - 1})</button>}
@@ -307,7 +307,7 @@ export default function Scan() {
               <span className="small">
                 <b>{m.card.name.replace(/\s*\([^)]*\)$/, '')}</b><br />
                 {variantLabel(m.card)} · {m.card.set} {m.card.num}<br />
-                {eur(unitPrice(prices[m.card.id], foil))}{m.byCode && ' · n° ✓'}
+                {eur(price(m.card.id, foil))}{m.byCode && ' · n° ✓'}
               </span>
             </button>
           ))}
