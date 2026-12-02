@@ -36,3 +36,12 @@ Les données (collection et decks) restent dans le navigateur (IndexedDB). Pense
 
 ---
 Application non officielle, ni approuvée ni sponsorisée par Riot Games. Riftbound et League of Legends sont des marques de Riot Games, Inc.
+
+## WikiClick (jeu)
+
+Mini-jeu autonome dans `public/wikiclick/` (HTML, CSS et JS sans dépendance) : relier deux pages Wikipédia en français en un minimum de clics.
+Il est publié avec le site, à l'adresse `/wikiclick/`. En local : `npm run dev`, puis ouvrir `http://localhost:5173/wikiclick/`.
+
+- Modes : partie rapide (facile, normal, expert ; 1, 3 ou 5 manches), défi du jour (départ tiré de la une de Wikipédia), parcours personnalisé et défi par lien.
+- Score sur 5 000 par manche selon les clics et le temps (chrono arrêté pendant les chargements) ; Ctrl+F pénalisé, retour compté comme un clic.
+- Cote de Bronze à Légende et classements enregistrés sur l'appareil (pas encore de classement en ligne).
