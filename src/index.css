@@ -156,8 +156,10 @@ main { padding-bottom: 84px; }
 .status { font-weight: 600; margin: 12px 0; }
 .matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
 .match { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 6px; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 4px; }
-.match:first-of-type { border-color: var(--accent); }
-.scan-preview { width: 100%; border-radius: 10px; opacity: .8; }
+.match.best { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.status-row { display: flex; gap: 12px; align-items: center; margin: 12px 0; }
+.status-row .status { margin: 0; }
+.scan-preview { width: 64px; flex: none; border-radius: 6px; }
 
 /* Decks */
 .deck-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }

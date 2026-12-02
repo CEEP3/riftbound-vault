@@ -23,7 +23,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg}'],
         runtimeCaching: [
-          { urlPattern: /\/data\/.*\.json$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'rb-data' } },
+          { urlPattern: /\/data\/.*\.(json|bin)$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'rb-data' } },
           {
             urlPattern: /^https:\/\/cmsassets\.rgpub\.io\//,
             handler: 'CacheFirst',

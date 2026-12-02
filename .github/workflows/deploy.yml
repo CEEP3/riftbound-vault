@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - name: Récupérer cartes et prix
         run: npm run update-data || echo "::warning::Mise à jour des données échouée, on garde les données du dépôt"
+      - name: Empreintes visuelles des nouvelles cartes (scanner)
+        run: npm run fingerprints || echo "::warning::Calcul des empreintes échoué, on garde celles du dépôt"
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
