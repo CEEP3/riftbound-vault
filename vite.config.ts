@@ -22,9 +22,6 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg}'],
-        globIgnores: ['wikiclick/**'],
-        // WikiClick est un jeu autonome servi à /wikiclick/ : l'app Riftbound ne doit pas l'intercepter.
-        navigateFallbackDenylist: [/\/wikiclick\//],
         runtimeCaching: [
           { urlPattern: /\/data\/.*\.(json|bin)$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'rb-data' } },
           {
