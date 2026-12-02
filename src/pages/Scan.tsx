@@ -39,6 +39,29 @@ function getWorker() {
 }
 
 type Src = HTMLVideoElement | HTMLImageElement
+
+// --- Retour visuel / sonore / vibration ---
+let audio: AudioContext | null = null
+function beep(freq: number, ms: number, delay = 0) {
+  try {
+    audio ??= new AudioContext()
+    const o = audio.createOscillator(), g = audio.createGain()
+    const t = audio.currentTime + delay / 1000
+    o.frequency.value = freq; o.type = 'sine'
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.25, t + 0.01)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000)
+    o.connect(g).connect(audio.destination)
+    o.start(t); o.stop(t + ms / 1000 + 0.02)
+  } catch { /* son indisponible */ }
+}
+type Feedback = 'ok' | 'maybe' | 'added' | null
+function signal(kind: Exclude<Feedback, null>) {
+  try { navigator.vibrate?.(kind === 'maybe' ? [60, 60, 60] : kind === 'added' ? [40, 40, 120] : 120) } catch { /* pas de vibration (iPhone) */ }
+  if (kind === 'ok') beep(880, 120)
+  if (kind === 'maybe') beep(440, 160)
+  if (kind === 'added') { beep(660, 90); beep(990, 140, 100) }
+}
 const canvas = () => document.createElement('canvas')
 
 /** Empreintes de la zone (sx, sy, sw, sh) de la source, avec plusieurs recadrages */
@@ -82,6 +105,15 @@ export default function Scan() {
   const [added, setAdded] = useState<Added[]>([])
   const [preview, setPreview] = useState<string | null>(null)
   const [manual, setManual] = useState('')
+  const [feedback, setFeedback] = useState<Feedback>(null)
+  const [toast, setToast] = useState<{ text: string; card?: Card } | null>(null)
+  const matchesRef = useRef<HTMLDivElement>(null)
+  const toastTimer = useRef<number | undefined>(undefined)
+  function showToast(text: string, card?: Card) {
+    setToast({ text, card })
+    clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => { setToast(null); setFeedback((f) => (f === 'added' ? null : f)) }, 2600)
+  }
   const scanId = useRef(0)
 
   useEffect(() => {
@@ -123,7 +155,7 @@ export default function Scan() {
 
   async function recognize(src: Src, srcW: number, srcH: number, sx: number, sy: number, sw: number, sh: number) {
     const id = ++scanId.current
-    setBusy(true); setMatches(null); setManual(''); setStatus('Analyse de la carte…')
+    setBusy(true); setMatches(null); setManual(''); setFeedback(null); setStatus('Analyse de la carte…')
     try {
       const pv = canvas(); pv.width = 240; pv.height = 335
       pv.getContext('2d')!.drawImage(src, sx, sy, sw, sh, 0, 0, 240, 335)
@@ -138,6 +170,12 @@ export default function Scan() {
       setMatches(list)
       setStatus(sure ? 'Carte reconnue ! Touche-la pour l’ajouter (ou choisis la bonne variante) :' : 'Choisis la bonne carte parmi les propositions :')
       setBusy(false)
+      if (list.length) {
+        setFeedback(sure ? 'ok' : 'maybe')
+        signal(sure ? 'ok' : 'maybe')
+        // Sans caméra (photo importée), on fait défiler jusqu'aux propositions
+        if (!streamRef.current) setTimeout(() => matchesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+      }
 
       // 2) Bonus : lecture du numéro de collection pour départager les variantes.
       // En cas d'échec (hors ligne, photo floue…), on garde simplement le résultat par l'image.
@@ -158,6 +196,7 @@ export default function Scan() {
       if (hit) {
         list = [{ ...hit, byCode: true }, ...list.filter((x) => x.card.id !== hit!.card.id)]
         setMatches(list)
+        setFeedback('ok')
         setStatus(`Carte confirmée par son numéro (${set ?? hit.card.set} ${num}) ! Touche-la pour l’ajouter :`)
       }
     } catch (e) {
@@ -197,6 +236,9 @@ export default function Scan() {
     setAdded((a) => [{ card, foil, at: Date.now() }, ...a])
     setMatches(null); setPreview(null); setManual('')
     setStatus(`✓ ${card.name} ajoutée${foil ? ' (foil)' : ''}. Carte suivante !`)
+    setFeedback('added')
+    signal('added')
+    showToast(`Ajoutée à ta collection${foil ? ' (foil)' : ''}`, card)
   }
   async function undo(i: number) {
     const it = added[i]
@@ -213,7 +255,21 @@ export default function Scan() {
       {camOn ? (
         <div className="scanner">
           <video ref={videoRef} playsInline muted />
-          <div className="guide" />
+          <div className={'guide' + (feedback ? ' fb-' + feedback : '')} />
+          {matches && matches.length > 0 && (
+            <div className={'scan-result ' + (feedback === 'maybe' ? 'maybe' : 'ok')}>
+              <CardImg card={matches[0].card} w={200} />
+              <div className="scan-result-info">
+                <span className="small">{feedback === 'maybe' ? 'Est-ce cette carte ?' : 'Carte reconnue'}{matches[0].byCode && ' · n° ✓'}</span>
+                <b>{matches[0].card.name.replace(/\s*\([^)]*\)$/, '')}</b>
+                <span className="small">{variantLabel(matches[0].card)} · {matches[0].card.set} {matches[0].card.num} · {eur(unitPrice(prices[matches[0].card.id], foil))}</span>
+                <div className="row">
+                  <button className="btn small" onClick={() => confirm(matches[0].card)}>✓ Ajouter</button>
+                  {matches.length > 1 && <button className="btn ghost small" onClick={() => matchesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Autres choix ({matches.length - 1})</button>}
+                </div>
+              </div>
+            </div>
+          )}
           <div className="scan-controls">
             <button className="btn ghost" onClick={stopCam}>Arrêter</button>
             <button className="shutter" disabled={busy || !ready} onClick={captureFrame} aria-label="Scanner">{busy || !ready ? '…' : ''}</button>
@@ -244,7 +300,7 @@ export default function Scan() {
       )}
 
       {matches && matches.length > 0 && (
-        <div className="matches">
+        <div className="matches" ref={matchesRef}>
           {matches.map((m, i) => (
             <button key={m.card.id} className={'match' + (i === 0 ? ' best' : '')} onClick={() => confirm(m.card)}>
               <CardImg card={m.card} w={200} />
@@ -255,6 +311,13 @@ export default function Scan() {
               </span>
             </button>
           ))}
+        </div>
+      )}
+
+      {toast && (
+        <div className="scan-toast" role="status">
+          {toast.card && <CardImg card={toast.card} w={200} />}
+          <div><b>✓ {toast.text}</b>{toast.card && <span className="small">{toast.card.name}</span>}</div>
         </div>
       )}
 
